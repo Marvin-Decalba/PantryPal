@@ -1,18 +1,135 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: text("email").notNull().unique(),
+  dietaryPreferences: text("dietary_preferences").array(),
+  allergies: text("allergies").array(),
+  calorieGoal: integer("calorie_goal").default(2000),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export const inventoryItems = pgTable("inventory_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  quantity: text("quantity").notNull(),
+  unit: text("unit"),
+  category: text("category").notNull(),
+  expiryDate: timestamp("expiry_date"),
+  addedAt: timestamp("added_at").defaultNow().notNull(),
+  status: text("status").notNull().default("available"),
+});
+
+export const insertInventoryItemSchema = createInsertSchema(inventoryItems).omit({
+  id: true,
+  addedAt: true,
+});
+
+export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
+export type InventoryItem = typeof inventoryItems.$inferSelect;
+
+export const recipes = pgTable("recipes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  ingredients: jsonb("ingredients").notNull(),
+  instructions: text("instructions").array().notNull(),
+  prepTime: integer("prep_time").notNull(),
+  cookTime: integer("cook_time"),
+  servings: integer("servings").default(1),
+  calories: integer("calories"),
+  imageUrl: text("image_url"),
+  category: text("category"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertRecipeSchema = createInsertSchema(recipes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertRecipe = z.infer<typeof insertRecipeSchema>;
+export type Recipe = typeof recipes.$inferSelect;
+
+export const mealPlans = pgTable("meal_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  recipeId: varchar("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  date: timestamp("date").notNull(),
+  mealType: text("meal_type").notNull(),
+  title: text("title").notNull(),
+  calories: integer("calories"),
+  isCompleted: boolean("is_completed").default(false),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMealPlanSchema = createInsertSchema(mealPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMealPlan = z.infer<typeof insertMealPlanSchema>;
+export type MealPlan = typeof mealPlans.$inferSelect;
+
+export const wasteLog = pgTable("waste_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemName: text("item_name").notNull(),
+  reason: text("reason"),
+  quantity: text("quantity"),
+  loggedAt: timestamp("logged_at").defaultNow().notNull(),
+});
+
+export const insertWasteLogSchema = createInsertSchema(wasteLog).omit({
+  id: true,
+  loggedAt: true,
+});
+
+export type InsertWasteLog = z.infer<typeof insertWasteLogSchema>;
+export type WasteLog = typeof wasteLog.$inferSelect;
+
+export const achievements = pgTable("achievements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  unlockedAt: timestamp("unlocked_at").defaultNow().notNull(),
+});
+
+export const insertAchievementSchema = createInsertSchema(achievements).omit({
+  id: true,
+  unlockedAt: true,
+});
+
+export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+export type Achievement = typeof achievements.$inferSelect;
+
+export const shoppingList = pgTable("shopping_list", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemName: text("item_name").notNull(),
+  quantity: text("quantity"),
+  isPurchased: boolean("is_purchased").default(false),
+  addedAt: timestamp("added_at").defaultNow().notNull(),
+});
+
+export const insertShoppingListSchema = createInsertSchema(shoppingList).omit({
+  id: true,
+  addedAt: true,
+});
+
+export type InsertShoppingList = z.infer<typeof insertShoppingListSchema>;
+export type ShoppingList = typeof shoppingList.$inferSelect;
