@@ -1,0 +1,174 @@
+Build a complete cross-platform mobile app using React Native and Expo based on the following brief:
+
+📱 App Name (placeholder)
+
+EcoMeal AI – Your Smart Kitchen Assistant
+
+🎯 App Concept
+
+Build a fully responsive mobile app that helps users reduce food waste, plan meals intelligently, and track their nutrition.
+The app should allow users to scan or upload their grocery receipts, auto-detect ingredients, generate meal plans, track expiry dates, recommend recipes, and even integrate with grocery delivery APIs (future phase).
+
+The design must be modern, clean, and visually rich — using React Native components, smooth animations, and intuitive navigation.
+
+🧩 Core Features (MVP)
+1. User Accounts & Profiles
+
+Email, Google, or Apple sign-in
+
+User setup wizard for dietary preferences, calorie goals, allergies, etc.
+
+Optional health/fitness integration (Apple Health, Google Fit – placeholder hooks)
+
+2. Smart Inventory Management
+
+Option to upload a photo of grocery receipts (use OCR / AI text recognition to extract ingredients)
+
+Option to manually add items with fields for:
+
+Product name
+
+Quantity / Unit
+
+Expiry date (user-provided or AI-estimated shelf life for perishables)
+
+Categorize inventory (fridge, freezer, pantry)
+
+Editable inventory with “used up” / “discarded” / “still in stock” statuses
+
+3. AI Meal Planning
+
+Generate personalized meal plans using available ingredients + user goals
+
+Include detailed recipes (name, image, prep time, ingredients, steps)
+
+Allow user to edit meals or regenerate suggestions
+
+Mark meals as “cooked” or “skipped” — automatically update inventory
+
+Provide calorie & nutrition info for each meal
+
+Track daily/weekly calorie intake vs user’s target goals
+
+4. Reminders & Expiry Notifications
+
+Push notifications for items nearing expiry
+
+Notifications for expired items with suggestions (“use in smoothie,” “freeze,” etc.)
+
+Alerts for daily/weekly meal plan summary
+
+5. Food Waste Tracker
+
+Allow users to mark what they’ve thrown away via:
+
+Text input (“discarded tomatoes”)
+
+Optional photo upload
+
+Generate waste reports and trends (weekly/monthly)
+
+Gamify waste reduction with streaks, badges, and goals
+
+6. Shopping Assistant
+
+Generate smart shopping lists based on meal plans
+
+Suggest waste-conscious substitutions
+
+Predict recurring needs (“You usually finish eggs every 6 days”)
+
+(Future API Integration placeholder): connect to Instacart / Walmart / Amazon Fresh
+
+7. Ratings & Feedback
+
+After each meal, allow user to rate & review
+
+Use ratings to refine personal and global AI recommendations
+
+🚀 Future Enhancements (Phase 2–3 placeholders)
+
+Community Hub: users share recipes, photos, and join groups
+
+Smart Re-ordering: integrate grocery APIs for automatic restocks
+
+AI Chat Assistant for meal ideas and diet advice
+
+Voice input (“What can I make with eggs and spinach?”)
+
+Offline mode for recipe and meal access
+
+🧭 Design & UI
+
+Use React Native + Expo (latest stable versions)
+
+Design system: Material Design + custom accent colors (eco-friendly palette — greens, neutrals, oranges)
+
+Components:
+
+Bottom tab navigation: Home, Inventory, Planner, Tracker, Profile
+
+Cards for recipes, meals, ingredients
+
+Smooth transitions and micro-animations
+
+Layout: must be fully responsive across screen sizes
+
+Include dark mode toggle
+
+💾 Architecture & Data
+
+Frontend: React Native + Expo
+
+State management: Redux Toolkit or Zustand
+
+Backend placeholder: Firebase (Auth + Firestore + Storage)
+
+OCR / AI recognition: integrate Google Vision API or placeholder endpoint
+
+API-ready structure for future grocery integrations
+
+💳 Monetization (Placeholder)
+
+Free basic plan
+
+Premium tier (in-app subscription) unlocks:
+
+Advanced analytics
+
+Personalized diet coaching
+
+Smart grocery integrations
+
+🔒 Other Requirements
+
+Ensure top-notch performance and fast load times
+
+Accessibility friendly (text contrast, readable font sizes)
+
+Use TypeScript
+
+Include sample data for demo mode
+
+Write clean, well-commented code for scalability
+
+🎨 Example Pages
+
+Onboarding / Preferences Setup
+
+Dashboard – “Today’s meals,” inventory summary, waste alerts
+
+Inventory Management – add/edit items, mark as used/expired
+
+Meal Plan Page – generated plan with recipes & calorie breakdown
+
+Recipe Detail View – image, ingredients, instructions, video link
+
+Waste Tracker & Reports – charts and progress metrics
+
+Shopping List – editable smart list
+
+Profile & Settings – preferences, integrations, notifications
+
+Goal:
+Generate a production-ready, beautifully responsive, and bug-free React Native + Expo app implementing all above MVP features and scaffolding for future integrations.
