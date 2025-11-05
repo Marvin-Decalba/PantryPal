@@ -6,9 +6,12 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: ".5625rem", /* 9px */
+        lg: ".75rem", /* 12px */
         md: ".375rem", /* 6px */
         sm: ".1875rem", /* 3px */
+      },
+      screens: {
+        'xs': '375px',
       },
       colors: {
         // Flat / base colors (regular buttons)
