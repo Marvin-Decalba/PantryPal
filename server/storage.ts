@@ -55,7 +55,14 @@ export interface IStorage {
 
   // Waste log methods
   getWasteLog(userId: string, startDate?: Date, endDate?: Date): Promise<WasteLog[]>;
-  createWasteLog(log: InsertWasteLog): Promise<WasteLog>;
+  createWasteLog(log: InsertWasteLog, userId: string): Promise<WasteLog>;
+  getWasteStats(userId: string, startDate: Date, endDate: Date): Promise<{
+    totalItems: number;
+    totalValue: number;
+    byReason: { reason: string; count: number; value: number }[];
+    byCategory: { category: string; count: number; value: number }[];
+    trend: { date: string; count: number; value: number }[];
+  }>;
 
   // Achievement methods
   getUserAchievements(userId: string): Promise<Achievement[]>;
@@ -210,9 +217,76 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(wasteLog.loggedAt));
   }
 
-  async createWasteLog(log: InsertWasteLog): Promise<WasteLog> {
-    const [created] = await db.insert(wasteLog).values(log).returning();
+  async createWasteLog(log: InsertWasteLog, userId: string): Promise<WasteLog> {
+    const [created] = await db.insert(wasteLog).values({
+      ...log,
+      userId,
+    }).returning();
     return created;
+  }
+
+  async getWasteStats(userId: string, startDate: Date, endDate: Date): Promise<{
+    totalItems: number;
+    totalValue: number;
+    byReason: { reason: string; count: number; value: number }[];
+    byCategory: { category: string; count: number; value: number }[];
+    trend: { date: string; count: number; value: number }[];
+  }> {
+    const logs = await this.getWasteLog(userId, startDate, endDate);
+
+    const totalItems = logs.length;
+    const totalValue = logs.reduce((sum, log) => sum + (log.estimatedValue || 0), 0);
+
+    // Group by reason
+    const reasonMap = new Map<string, { count: number; value: number }>();
+    logs.forEach(log => {
+      const existing = reasonMap.get(log.reason) || { count: 0, value: 0 };
+      reasonMap.set(log.reason, {
+        count: existing.count + 1,
+        value: existing.value + (log.estimatedValue || 0)
+      });
+    });
+    const byReason = Array.from(reasonMap.entries()).map(([reason, data]) => ({
+      reason,
+      ...data
+    }));
+
+    // Group by category
+    const categoryMap = new Map<string, { count: number; value: number }>();
+    logs.forEach(log => {
+      const category = log.category || 'Other';
+      const existing = categoryMap.get(category) || { count: 0, value: 0 };
+      categoryMap.set(category, {
+        count: existing.count + 1,
+        value: existing.value + (log.estimatedValue || 0)
+      });
+    });
+    const byCategory = Array.from(categoryMap.entries()).map(([category, data]) => ({
+      category,
+      ...data
+    }));
+
+    // Calculate daily trend
+    const dateMap = new Map<string, { count: number; value: number }>();
+    logs.forEach(log => {
+      const date = log.loggedAt.toISOString().split('T')[0];
+      const existing = dateMap.get(date) || { count: 0, value: 0 };
+      dateMap.set(date, {
+        count: existing.count + 1,
+        value: existing.value + (log.estimatedValue || 0)
+      });
+    });
+    const trend = Array.from(dateMap.entries())
+      .map(([date, data]) => ({ date, ...data }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return {
+      totalItems,
+      totalValue,
+      byReason,
+      byCategory,
+      trend
+    };
   }
 
   // Achievement methods

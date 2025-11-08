@@ -123,13 +123,16 @@ export const wasteLog = pgTable("waste_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   itemName: text("item_name").notNull(),
-  reason: text("reason"),
+  category: text("category"),
+  reason: text("reason").notNull(),
   quantity: text("quantity"),
+  estimatedValue: integer("estimated_value"),
   loggedAt: timestamp("logged_at").defaultNow().notNull(),
 });
 
 export const insertWasteLogSchema = createInsertSchema(wasteLog).omit({
   id: true,
+  userId: true,
   loggedAt: true,
 });
 

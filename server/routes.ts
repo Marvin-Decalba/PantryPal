@@ -8,6 +8,7 @@ import {
   updateUserSchema,
   insertMealPlanSchema,
   updateMealPlanSchema,
+  insertWasteLogSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import multer from "multer";
@@ -282,6 +283,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting meal plan:", error);
       res.status(500).json({ message: "Failed to delete meal plan" });
+    }
+  });
+
+  // Waste tracking routes
+  app.post('/api/waste-log', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const validation = insertWasteLogSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const wasteEntry = await storage.createWasteLog(validation.data, userId);
+      res.json(wasteEntry);
+    } catch (error) {
+      console.error("Error logging waste:", error);
+      res.status(500).json({ message: "Failed to log waste" });
+    }
+  });
+
+  app.get('/api/waste-log', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { startDate, endDate } = req.query;
+
+      const start = startDate ? new Date(startDate) : undefined;
+      const end = endDate ? new Date(endDate) : undefined;
+
+      const wasteLog = await storage.getWasteLog(userId, start, end);
+      res.json(wasteLog);
+    } catch (error) {
+      console.error("Error fetching waste log:", error);
+      res.status(500).json({ message: "Failed to fetch waste log" });
+    }
+  });
+
+  app.get('/api/waste-stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "startDate and endDate are required" });
+      }
+
+      const stats = await storage.getWasteStats(
+        userId,
+        new Date(startDate),
+        new Date(endDate)
+      );
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching waste stats:", error);
+      res.status(500).json({ message: "Failed to fetch waste statistics" });
     }
   });
 
