@@ -256,6 +256,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Handle completion status changes
+      if (validation.data.isCompleted !== undefined) {
+        if (validation.data.isCompleted && !meal.isCompleted) {
+          // Marking as completed - update inventory
+          if (meal.ingredients && Array.isArray(meal.ingredients)) {
+            // Fetch all inventory items once
+            const inventoryItems = await storage.getInventoryItems(userId);
+            
+            for (const ingredient of meal.ingredients as any[]) {
+              const ingredientName = ingredient.name;
+              const ingredientAmount = ingredient.amount || "1";
+              
+              const matchingItem = inventoryItems.find(
+                item => item.name.toLowerCase() === ingredientName.toLowerCase()
+              );
+              
+              if (matchingItem && matchingItem.quantity) {
+                const currentQty = parseFloat(matchingItem.quantity);
+                // Extract numeric value from amount (e.g., "2 cups" → 2, "0.5 kg" → 0.5)
+                const amountMatch = ingredientAmount.match(/^[\d.]+/);
+                const amountToDeduct = amountMatch ? parseFloat(amountMatch[0]) : 1;
+                
+                if (!isNaN(currentQty) && !isNaN(amountToDeduct)) {
+                  const newQty = Math.max(0, currentQty - amountToDeduct);
+                  await storage.updateInventoryItem(matchingItem.id, {
+                    quantity: newQty.toString()
+                  });
+                }
+              }
+            }
+          }
+          validation.data.completedAt = new Date();
+        } else if (!validation.data.isCompleted && meal.isCompleted) {
+          // Unmarking as completed - restore inventory
+          if (meal.ingredients && Array.isArray(meal.ingredients)) {
+            // Fetch all inventory items once
+            const inventoryItems = await storage.getInventoryItems(userId);
+            
+            for (const ingredient of meal.ingredients as any[]) {
+              const ingredientName = ingredient.name;
+              const ingredientAmount = ingredient.amount || "1";
+              
+              const matchingItem = inventoryItems.find(
+                item => item.name.toLowerCase() === ingredientName.toLowerCase()
+              );
+              
+              if (matchingItem && matchingItem.quantity) {
+                const currentQty = parseFloat(matchingItem.quantity);
+                // Extract numeric value from amount
+                const amountMatch = ingredientAmount.match(/^[\d.]+/);
+                const amountToRestore = amountMatch ? parseFloat(amountMatch[0]) : 1;
+                
+                if (!isNaN(currentQty) && !isNaN(amountToRestore)) {
+                  const newQty = currentQty + amountToRestore;
+                  await storage.updateInventoryItem(matchingItem.id, {
+                    quantity: newQty.toString()
+                  });
+                }
+              }
+            }
+          }
+          validation.data.completedAt = null;
+        }
+      }
+
       const updated = await storage.updateMealPlan(req.params.id, validation.data);
       res.json(updated);
     } catch (error) {
@@ -283,6 +348,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting meal plan:", error);
       res.status(500).json({ message: "Failed to delete meal plan" });
+    }
+  });
+
+  app.get('/api/meal-tracking/daily-calories', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { date } = req.query;
+
+      if (!date) {
+        return res.status(400).json({ message: "date parameter is required" });
+      }
+
+      const targetDate = new Date(date);
+      const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
+      const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
+
+      const meals = await storage.getMealPlans(userId, startOfDay, endOfDay);
+      
+      const totalCalories = meals
+        .filter(m => m.isCompleted)
+        .reduce((sum, meal) => sum + (meal.calories || 0), 0);
+
+      const plannedCalories = meals
+        .reduce((sum, meal) => sum + (meal.calories || 0), 0);
+
+      res.json({
+        date: date,
+        totalCalories,
+        plannedCalories,
+        completedMeals: meals.filter(m => m.isCompleted).length,
+        totalMeals: meals.length,
+        meals: meals.map(m => ({
+          id: m.id,
+          title: m.title,
+          mealType: m.mealType,
+          calories: m.calories,
+          isCompleted: m.isCompleted,
+          completedAt: m.completedAt
+        }))
+      });
+    } catch (error) {
+      console.error("Error fetching daily calories:", error);
+      res.status(500).json({ message: "Failed to fetch daily calories" });
     }
   });
 
