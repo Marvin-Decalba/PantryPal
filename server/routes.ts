@@ -6,10 +6,13 @@ import {
   insertInventoryItemSchema, 
   updateInventoryItemSchema,
   updateUserSchema,
+  insertMealPlanSchema,
+  updateMealPlanSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import multer from "multer";
 import { scanReceipt } from "./receiptScanner";
+import { generateMealPlan } from "./mealPlanner";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -161,6 +164,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error scanning receipt:", error);
       const message = error?.message || "Failed to scan receipt";
       res.status(500).json({ message });
+    }
+  });
+
+  // Meal planning routes
+  app.post('/api/meal-plans/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { days = 7 } = req.body;
+
+      if (days < 1 || days > 14) {
+        return res.status(400).json({ message: "Days must be between 1 and 14" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const inventoryItems = await storage.getInventoryItems(userId);
+      const meals = await generateMealPlan(user, inventoryItems, days);
+
+      // Save generated meals to database
+      const savedMeals = [];
+      for (const meal of meals) {
+        const saved = await storage.createMealPlan({
+          date: new Date(meal.date),
+          mealType: meal.mealType,
+          title: meal.title,
+          description: meal.description,
+          ingredients: meal.ingredients,
+          instructions: meal.instructions,
+          prepTime: meal.prepTime,
+          cookTime: meal.cookTime,
+          calories: meal.calories,
+          usedInventoryItems: meal.usedInventoryItems,
+          isCompleted: false,
+        }, userId);
+        savedMeals.push(saved);
+      }
+
+      res.json({ meals: savedMeals });
+    } catch (error: any) {
+      console.error("Error generating meal plan:", error);
+      const message = error?.message || "Failed to generate meal plan";
+      res.status(500).json({ message });
+    }
+  });
+
+  app.get('/api/meal-plans', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "startDate and endDate are required" });
+      }
+
+      const meals = await storage.getMealPlans(
+        userId,
+        new Date(startDate),
+        new Date(endDate)
+      );
+      res.json(meals);
+    } catch (error) {
+      console.error("Error fetching meal plans:", error);
+      res.status(500).json({ message: "Failed to fetch meal plans" });
+    }
+  });
+
+  app.patch('/api/meal-plans/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getMealPlans(
+        userId,
+        new Date(0),
+        new Date('2100-01-01')
+      );
+      const meal = existing.find(m => m.id === req.params.id);
+      
+      if (!meal) {
+        return res.status(404).json({ message: "Meal plan not found" });
+      }
+
+      const validation = updateMealPlanSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const updated = await storage.updateMealPlan(req.params.id, validation.data);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating meal plan:", error);
+      res.status(500).json({ message: "Failed to update meal plan" });
+    }
+  });
+
+  app.delete('/api/meal-plans/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getMealPlans(
+        userId,
+        new Date(0),
+        new Date('2100-01-01')
+      );
+      const meal = existing.find(m => m.id === req.params.id);
+      
+      if (!meal) {
+        return res.status(404).json({ message: "Meal plan not found" });
+      }
+
+      await storage.deleteMealPlan(req.params.id);
+      res.json({ message: "Meal plan deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting meal plan:", error);
+      res.status(500).json({ message: "Failed to delete meal plan" });
     }
   });
 

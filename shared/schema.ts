@@ -95,7 +95,13 @@ export const mealPlans = pgTable("meal_plans", {
   date: timestamp("date").notNull(),
   mealType: text("meal_type").notNull(),
   title: text("title").notNull(),
+  description: text("description"),
+  ingredients: jsonb("ingredients"),
+  instructions: text("instructions").array(),
+  prepTime: integer("prep_time"),
+  cookTime: integer("cook_time"),
   calories: integer("calories"),
+  usedInventoryItems: text("used_inventory_items").array(),
   isCompleted: boolean("is_completed").default(false),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -103,10 +109,14 @@ export const mealPlans = pgTable("meal_plans", {
 
 export const insertMealPlanSchema = createInsertSchema(mealPlans).omit({
   id: true,
+  userId: true,
   createdAt: true,
 });
 
+export const updateMealPlanSchema = insertMealPlanSchema.partial();
+
 export type InsertMealPlan = z.infer<typeof insertMealPlanSchema>;
+export type UpdateMealPlan = z.infer<typeof updateMealPlanSchema>;
 export type MealPlan = typeof mealPlans.$inferSelect;
 
 export const wasteLog = pgTable("waste_log", {

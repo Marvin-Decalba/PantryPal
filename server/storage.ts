@@ -10,6 +10,7 @@ import {
   type InsertRecipe,
   type MealPlan,
   type InsertMealPlan,
+  type UpdateMealPlan,
   type WasteLog,
   type InsertWasteLog,
   type Achievement,
@@ -48,9 +49,9 @@ export interface IStorage {
 
   // Meal plan methods
   getMealPlans(userId: string, startDate: Date, endDate: Date): Promise<MealPlan[]>;
-  createMealPlan(mealPlan: InsertMealPlan): Promise<MealPlan>;
-  updateMealPlan(id: string, updates: Partial<InsertMealPlan>): Promise<MealPlan | undefined>;
-  deleteMealPlan(id: string): Promise<boolean>;
+  createMealPlan(mealPlan: InsertMealPlan, userId: string): Promise<MealPlan>;
+  updateMealPlan(id: string, updates: UpdateMealPlan): Promise<MealPlan | undefined>;
+  deleteMealPlan(id: string): Promise<void>;
 
   // Waste log methods
   getWasteLog(userId: string, startDate?: Date, endDate?: Date): Promise<WasteLog[]>;
@@ -174,19 +175,21 @@ export class DatabaseStorage implements IStorage {
       .orderBy(asc(mealPlans.date));
   }
 
-  async createMealPlan(mealPlan: InsertMealPlan): Promise<MealPlan> {
-    const [created] = await db.insert(mealPlans).values(mealPlan).returning();
+  async createMealPlan(mealPlan: InsertMealPlan, userId: string): Promise<MealPlan> {
+    const [created] = await db.insert(mealPlans).values({
+      ...mealPlan,
+      userId,
+    }).returning();
     return created;
   }
 
-  async updateMealPlan(id: string, updates: Partial<InsertMealPlan>): Promise<MealPlan | undefined> {
+  async updateMealPlan(id: string, updates: UpdateMealPlan): Promise<MealPlan | undefined> {
     const [updated] = await db.update(mealPlans).set(updates).where(eq(mealPlans.id, id)).returning();
     return updated;
   }
 
-  async deleteMealPlan(id: string): Promise<boolean> {
-    const result = await db.delete(mealPlans).where(eq(mealPlans.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
+  async deleteMealPlan(id: string): Promise<void> {
+    await db.delete(mealPlans).where(eq(mealPlans.id, id));
   }
 
   // Waste log methods
