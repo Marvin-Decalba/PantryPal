@@ -8,6 +8,22 @@ import {
   updateUserSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
+import multer from "multer";
+import { scanReceipt } from "./receiptScanner";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only image files are allowed"));
+    }
+  },
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -130,6 +146,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error deleting inventory item:", error);
       res.status(500).json({ message: "Failed to delete item" });
     }
+  });
+
+  // Receipt scanning route
+  app.post('/api/scan-receipt', isAuthenticated, upload.single('receipt'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      const items = await scanReceipt(req.file.buffer, req.file.mimetype);
+      res.json({ items });
+    } catch (error: any) {
+      console.error("Error scanning receipt:", error);
+      const message = error?.message || "Failed to scan receipt";
+      res.status(500).json({ message });
+    }
+  });
+
+  // Multer error handling middleware
+  app.use((error: any, req: any, res: any, next: any) => {
+    if (error instanceof multer.MulterError) {
+      if (error.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ message: "File size too large. Maximum size is 10MB" });
+      }
+      return res.status(400).json({ message: error.message });
+    } else if (error) {
+      return res.status(400).json({ message: error.message });
+    }
+    next();
   });
 
   const httpServer = createServer(app);
