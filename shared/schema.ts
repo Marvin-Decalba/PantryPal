@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   dietaryPreferences: text("dietary_preferences").array(),
   allergies: text("allergies").array(),
   calorieGoal: integer("calorie_goal").default(2000),
+  hasUsedReceiptScanner: boolean("has_used_receipt_scanner").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -35,6 +36,7 @@ export const updateUserSchema = z.object({
   dietaryPreferences: z.array(z.string()).optional(),
   allergies: z.array(z.string()).optional(),
   calorieGoal: z.number().int().positive().optional(),
+  hasUsedReceiptScanner: z.boolean().optional(),
 });
 
 export type UpsertUser = typeof users.$inferInsert;

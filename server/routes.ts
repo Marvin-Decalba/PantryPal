@@ -14,6 +14,7 @@ import { fromZodError } from "zod-validation-error";
 import multer from "multer";
 import { scanReceipt } from "./receiptScanner";
 import { generateMealPlan } from "./mealPlanner";
+import { checkAndUnlockAchievements, calculateStreak, ACHIEVEMENT_DEFINITIONS } from "./achievements";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -155,11 +156,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Receipt scanning route
   app.post('/api/scan-receipt', isAuthenticated, upload.single('receipt'), async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
+      
       if (!req.file) {
         return res.status(400).json({ message: "No image file provided" });
       }
 
       const items = await scanReceipt(req.file.buffer, req.file.mimetype);
+      
+      // Mark that user has used receipt scanner
+      const user = await storage.getUser(userId);
+      if (user && !user.hasUsedReceiptScanner) {
+        await storage.updateUser(userId, { hasUsedReceiptScanner: true });
+      }
+      
       res.json({ items });
     } catch (error: any) {
       console.error("Error scanning receipt:", error);
@@ -449,6 +459,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching waste stats:", error);
       res.status(500).json({ message: "Failed to fetch waste statistics" });
+    }
+  });
+
+  // Achievement and streak routes
+  app.get('/api/achievements', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const userAchievements = await storage.getUserAchievements(userId);
+      
+      // Map achievements to include definitions
+      const achievementsWithDetails = userAchievements.map(achievement => {
+        const definition = ACHIEVEMENT_DEFINITIONS.find(def => def.id === achievement.type);
+        return {
+          ...achievement,
+          ...definition
+        };
+      });
+
+      res.json({
+        achievements: achievementsWithDetails,
+        totalUnlocked: userAchievements.length,
+        totalAvailable: ACHIEVEMENT_DEFINITIONS.length
+      });
+    } catch (error) {
+      console.error("Error fetching achievements:", error);
+      res.status(500).json({ message: "Failed to fetch achievements" });
+    }
+  });
+
+  app.post('/api/achievements/check', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const newlyUnlocked = await checkAndUnlockAchievements(userId);
+      
+      res.json({
+        newlyUnlocked,
+        count: newlyUnlocked.length
+      });
+    } catch (error) {
+      console.error("Error checking achievements:", error);
+      res.status(500).json({ message: "Failed to check achievements" });
+    }
+  });
+
+  app.get('/api/streak', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const streakData = await calculateStreak(userId);
+      
+      res.json(streakData);
+    } catch (error) {
+      console.error("Error calculating streak:", error);
+      res.status(500).json({ message: "Failed to calculate streak" });
     }
   });
 
