@@ -1,53 +1,75 @@
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Flame, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AchievementBadge } from "@/components/AchievementBadge";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Award, Star, TrendingUp, Target, Zap, Trophy } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Achievement, WasteLog } from "@shared/schema";
+import { Award, Star, TrendingUp, Target, Zap, Trophy, Package, Leaf, Calendar, Gift, Camera, Heart, CheckCircle, BarChart2, Users } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 
-const wasteData = [
-  { day: "Mon", items: 2 },
-  { day: "Tue", items: 1 },
-  { day: "Wed", items: 0 },
-  { day: "Thu", items: 0 },
-  { day: "Fri", items: 3 },
-  { day: "Sat", items: 1 },
-  { day: "Sun", items: 0 },
-];
+const achievementIcons: Record<string, any> = {
+  first_waste: Award,
+  zero_waste_day: Star,
+  zero_waste_week: Trophy,
+  waste_warrior: TrendingUp,
+  first_meal: Package,
+  meal_master: Leaf,
+  first_week_streak: Flame,
+  month_streak: Calendar,
+  year_streak: Trophy,
+  organized_kitchen: CheckCircle,
+  inventory_pro: BarChart2,
+  full_fridge: Package,
+  receipt_scanner: Camera,
+  meal_planner: Calendar,
+  variety_seeker: Heart,
+};
+
+const achievementInfo: Record<string, { title: string; description: string }> = {
+  first_waste: { title: "First Step", description: "Logged first waste item" },
+  zero_waste_day: { title: "Zero Waste Day", description: "No waste for a day" },
+  zero_waste_week: { title: "Zero Waste Week", description: "No waste for 7 days" },
+  waste_warrior: { title: "Waste Warrior", description: "Reduced waste by 50%" },
+  first_meal: { title: "First Meal", description: "Completed first meal" },
+  meal_master: { title: "Meal Master", description: "Completed 50 meals" },
+  first_week_streak: { title: "Week Streak", description: "7 day streak" },
+  month_streak: { title: "Month Streak", description: "30 day streak" },
+  year_streak: { title: "Year Streak", description: "365 day streak" },
+  organized_kitchen: { title: "Organized Kitchen", description: "20+ inventory items" },
+  inventory_pro: { title: "Inventory Pro", description: "50+ inventory items" },
+  full_fridge: { title: "Full Fridge", description: "30+ items in fridge" },
+  receipt_scanner: { title: "Scanner", description: "Used receipt scanner" },
+  meal_planner: { title: "Meal Planner", description: "Generated meal plan" },
+  variety_seeker: { title: "Variety Seeker", description: "10+ different meal types" },
+};
 
 export default function Tracker() {
-  const [period, setPeriod] = useState<"week" | "month">("week");
+  const { data: achievements = [] } = useQuery<Achievement[]>({
+    queryKey: ["/api/achievements"],
+  });
 
-  const achievements = [
-    { icon: Award, title: "First Week", description: "No waste for 7 days", isUnlocked: true },
-    { icon: Star, title: "30 Day Streak", description: "One month strong", isUnlocked: false },
-    { icon: TrendingUp, title: "Eco Warrior", description: "50% reduction", isUnlocked: true },
-    { icon: Target, title: "Zero Waste", description: "Perfect week", isUnlocked: false },
-    { icon: Zap, title: "Quick Start", description: "First item tracked", isUnlocked: true },
-    { icon: Trophy, title: "Champion", description: "100 days streak", isUnlocked: false },
-  ];
+  const { data: wasteEntries = [] } = useQuery<WasteLog[]>({
+    queryKey: ["/api/waste"],
+  });
 
-  const recentWaste = [
-    { id: "1", item: "Lettuce", reason: "Wilted", date: "2 days ago" },
-    { id: "2", item: "Tomatoes", reason: "Moldy", date: "5 days ago" },
-  ];
+  const { data: streakData } = useQuery<{ currentStreak: number; longestStreak: number }>({
+    queryKey: ["/api/achievements/streak"],
+  });
+
+  const currentStreak = streakData?.currentStreak || 0;
+  const recentWaste = wasteEntries.slice(0, 5);
+  const totalWasteThisWeek = wasteEntries.filter(w => {
+    const daysDiff = Math.floor((Date.now() - new Date(w.loggedAt).getTime()) / (1000 * 60 * 60 * 24));
+    return daysDiff <= 7;
+  }).length;
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
         <div className="container mx-auto px-4 h-14 flex items-center justify-between">
-          <h1 className="text-xl font-bold">Waste Tracker</h1>
+          <h1 className="text-xl font-bold" data-testid="text-tracker-title">Waste Tracker</h1>
           <ThemeToggle />
         </div>
       </header>
@@ -59,92 +81,69 @@ export default function Tracker() {
               <p className="text-sm text-muted-foreground uppercase tracking-wide mb-1">Current Streak</p>
               <div className="flex items-center gap-2">
                 <Flame className="h-8 w-8 text-orange-500" />
-                <span className="text-4xl font-bold">12</span>
+                <span className="text-4xl font-bold" data-testid="text-current-streak">{currentStreak}</span>
                 <span className="text-lg text-muted-foreground">days</span>
               </div>
             </div>
             <div className="text-right">
               <p className="text-sm text-muted-foreground">This Week</p>
-              <p className="text-2xl font-bold">7 items</p>
-              <p className="text-xs text-green-600 dark:text-green-500">↓ 30% from last week</p>
+              <p className="text-2xl font-bold">{totalWasteThisWeek} items</p>
             </div>
           </div>
         </Card>
 
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">Waste Trend</h2>
-            <div className="flex gap-2">
-              <Badge
-                variant={period === "week" ? "default" : "secondary"}
-                className="cursor-pointer hover-elevate"
-                onClick={() => setPeriod("week")}
-                data-testid="filter-week"
-              >
-                Week
-              </Badge>
-              <Badge
-                variant={period === "month" ? "default" : "secondary"}
-                className="cursor-pointer hover-elevate"
-                onClick={() => setPeriod("month")}
-                data-testid="filter-month"
-              >
-                Month
-              </Badge>
-            </div>
-          </div>
-          <Card className="p-4">
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={wasteData}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis dataKey="day" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
-                <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px",
-                  }}
+          <h2 className="text-lg font-semibold mb-4">Achievements</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {Object.keys(achievementInfo).map((achievementId) => {
+              const isUnlocked = achievements.some(a => a.type === achievementId);
+              const info = achievementInfo[achievementId];
+              const Icon = achievementIcons[achievementId] || Award;
+              
+              return (
+                <AchievementBadge
+                  key={achievementId}
+                  icon={Icon}
+                  title={info.title}
+                  description={info.description}
+                  isUnlocked={isUnlocked}
                 />
-                <Bar dataKey="items" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Card>
+              );
+            })}
+          </div>
         </div>
 
         <div>
-          <h2 className="text-lg font-semibold mb-4">Achievements</h2>
-          <div className="grid grid-cols-3 gap-3">
-            {achievements.map((achievement, index) => (
-              <AchievementBadge key={index} {...achievement} />
-            ))}
-          </div>
-        </div>
-
-        {recentWaste.length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold mb-4">Recent Waste</h2>
+          <h2 className="text-lg font-semibold mb-4">Recent Waste</h2>
+          {recentWaste.length === 0 ? (
+            <Card className="p-6 text-center text-muted-foreground">
+              <p>No waste entries yet</p>
+              <p className="text-sm mt-2">Start tracking to see your progress</p>
+            </Card>
+          ) : (
             <div className="space-y-2">
-              {recentWaste.map((waste) => (
-                <Card key={waste.id} className="p-3">
+              {recentWaste.map((entry) => (
+                <Card key={entry.id} className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-sm">{waste.item}</p>
-                      <p className="text-xs text-muted-foreground">{waste.reason}</p>
+                      <p className="font-medium">{entry.itemName}</p>
+                      <p className="text-sm text-muted-foreground">{entry.reason || entry.category}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground">{waste.date}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {formatDistanceToNow(new Date(entry.loggedAt), { addSuffix: true })}
+                    </p>
                   </div>
                 </Card>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <Button
         size="icon"
         className="fixed bottom-20 right-4 md:bottom-4 h-14 w-14 rounded-full shadow-lg z-40"
-        onClick={() => console.log("Add waste item")}
+        onClick={() => {}}
         data-testid="button-add-waste-fab"
       >
         <Plus className="h-6 w-6" />

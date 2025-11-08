@@ -615,48 +615,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User preference routes
-  app.get('/api/user', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      
-      if (!user) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      
-      res.json(user);
-    } catch (error) {
-      console.error("Error fetching user:", error);
-      res.status(500).json({ message: "Failed to fetch user" });
-    }
-  });
-
-  app.patch('/api/user', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      
-      const validation = updateUserSchema.safeParse(req.body);
-      if (!validation.success) {
-        return res.status(400).json({ 
-          message: "Validation error", 
-          errors: fromZodError(validation.error).toString() 
-        });
-      }
-
-      const updated = await storage.updateUser(userId, validation.data);
-      
-      if (!updated) {
-        return res.status(404).json({ message: "User not found" });
-      }
-      
-      res.json(updated);
-    } catch (error) {
-      console.error("Error updating user:", error);
-      res.status(500).json({ message: "Failed to update user" });
-    }
-  });
-
   // Multer error handling middleware
   app.use((error: any, req: any, res: any, next: any) => {
     if (error instanceof multer.MulterError) {
