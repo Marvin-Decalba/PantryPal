@@ -515,6 +515,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Shopping list routes
+  app.post('/api/shopping-list/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const { generateShoppingList, addLowStockItems } = await import('./shoppingListGenerator');
+      
+      await generateShoppingList(userId, storage);
+      
+      await addLowStockItems(userId, storage);
+      
+      const updatedList = await storage.getShoppingList(userId);
+      
+      res.json({ 
+        message: "Shopping list generated successfully",
+        items: updatedList
+      });
+    } catch (error) {
+      console.error("Error generating shopping list:", error);
+      res.status(500).json({ message: "Failed to generate shopping list" });
+    }
+  });
+
+  app.get('/api/shopping-list', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const items = await storage.getShoppingList(userId);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching shopping list:", error);
+      res.status(500).json({ message: "Failed to fetch shopping list" });
+    }
+  });
+
+  app.post('/api/shopping-list', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const validation = insertShoppingListSchema.omit({ userId: true }).safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const item = await storage.createShoppingListItem({
+        ...validation.data,
+        userId
+      });
+      
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Error creating shopping list item:", error);
+      res.status(500).json({ message: "Failed to create shopping list item" });
+    }
+  });
+
+  app.patch('/api/shopping-list/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const itemId = req.params.id;
+
+      const validation = updateShoppingListSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const updated = await storage.updateShoppingListItem(itemId, validation.data);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Shopping list item not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating shopping list item:", error);
+      res.status(500).json({ message: "Failed to update shopping list item" });
+    }
+  });
+
+  app.delete('/api/shopping-list/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const itemId = req.params.id;
+
+      const deleted = await storage.deleteShoppingListItem(itemId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Shopping list item not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting shopping list item:", error);
+      res.status(500).json({ message: "Failed to delete shopping list item" });
+    }
+  });
+
   // User preference routes
   app.get('/api/user', isAuthenticated, async (req: any, res) => {
     try {
