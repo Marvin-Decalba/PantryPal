@@ -28,7 +28,17 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const updateUserSchema = z.object({
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  profileImageUrl: z.string().optional(),
+  dietaryPreferences: z.array(z.string()).optional(),
+  allergies: z.array(z.string()).optional(),
+  calorieGoal: z.number().int().positive().optional(),
+});
+
 export type UpsertUser = typeof users.$inferInsert;
+export type UpdateUser = z.infer<typeof updateUserSchema>;
 export type User = typeof users.$inferSelect;
 
 export const inventoryItems = pgTable("inventory_items", {
@@ -45,10 +55,14 @@ export const inventoryItems = pgTable("inventory_items", {
 
 export const insertInventoryItemSchema = createInsertSchema(inventoryItems).omit({
   id: true,
+  userId: true,
   addedAt: true,
 });
 
+export const updateInventoryItemSchema = insertInventoryItemSchema.partial();
+
 export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
+export type UpdateInventoryItem = z.infer<typeof updateInventoryItemSchema>;
 export type InventoryItem = typeof inventoryItems.$inferSelect;
 
 export const recipes = pgTable("recipes", {

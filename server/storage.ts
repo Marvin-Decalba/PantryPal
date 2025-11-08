@@ -2,8 +2,10 @@ import { db } from "./db";
 import {
   type User,
   type UpsertUser,
+  type UpdateUser,
   type InventoryItem,
   type InsertInventoryItem,
+  type UpdateInventoryItem,
   type Recipe,
   type InsertRecipe,
   type MealPlan,
@@ -29,14 +31,14 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
-  updateUser(id: string, updates: Partial<UpsertUser>): Promise<User | undefined>;
+  updateUser(id: string, updates: UpdateUser): Promise<User | undefined>;
 
   // Inventory methods
   getInventoryItems(userId: string): Promise<InventoryItem[]>;
   getInventoryItem(id: string): Promise<InventoryItem | undefined>;
-  createInventoryItem(item: InsertInventoryItem): Promise<InventoryItem>;
-  updateInventoryItem(id: string, updates: Partial<InsertInventoryItem>): Promise<InventoryItem | undefined>;
-  deleteInventoryItem(id: string): Promise<boolean>;
+  createInventoryItem(item: InsertInventoryItem, userId: string): Promise<InventoryItem>;
+  updateInventoryItem(id: string, updates: UpdateInventoryItem): Promise<InventoryItem | undefined>;
+  deleteInventoryItem(id: string): Promise<void>;
   getExpiringItems(userId: string, daysAhead: number): Promise<InventoryItem[]>;
 
   // Recipe methods
@@ -92,8 +94,11 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async updateUser(id: string, updates: Partial<UpsertUser>): Promise<User | undefined> {
-    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+  async updateUser(id: string, updates: UpdateUser): Promise<User | undefined> {
+    const [user] = await db.update(users).set({
+      ...updates,
+      updatedAt: new Date(),
+    }).where(eq(users.id, id)).returning();
     return user;
   }
 
@@ -107,19 +112,21 @@ export class DatabaseStorage implements IStorage {
     return item;
   }
 
-  async createInventoryItem(item: InsertInventoryItem): Promise<InventoryItem> {
-    const [created] = await db.insert(inventoryItems).values(item).returning();
+  async createInventoryItem(item: InsertInventoryItem, userId: string): Promise<InventoryItem> {
+    const [created] = await db.insert(inventoryItems).values({
+      ...item,
+      userId,
+    }).returning();
     return created;
   }
 
-  async updateInventoryItem(id: string, updates: Partial<InsertInventoryItem>): Promise<InventoryItem | undefined> {
+  async updateInventoryItem(id: string, updates: UpdateInventoryItem): Promise<InventoryItem | undefined> {
     const [updated] = await db.update(inventoryItems).set(updates).where(eq(inventoryItems.id, id)).returning();
     return updated;
   }
 
-  async deleteInventoryItem(id: string): Promise<boolean> {
-    const result = await db.delete(inventoryItems).where(eq(inventoryItems.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
+  async deleteInventoryItem(id: string): Promise<void> {
+    await db.delete(inventoryItems).where(eq(inventoryItems.id, id));
   }
 
   async getExpiringItems(userId: string, daysAhead: number): Promise<InventoryItem[]> {
